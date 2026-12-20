@@ -12,7 +12,7 @@ Mọi người cần **Git, Python 3.12 và Docker Desktop**. Ai đã có Postgr
 
 ### 1. Lấy code về máy
 
-Repo để riêng tư nên nhớ nhận lời mời trên GitHub trước. Mở PowerShell ở thư mục muốn lưu bài rồi chạy:
+Mở PowerShell ở thư mục muốn lưu bài rồi chạy lần lượt các lệnh dưới đây. Repo công khai nên ai cũng có thể tải code về. Để đẩy nhánh lên repo nhóm, mọi người nhớ nhận lời mời cộng tác trên GitHub.
 
 ```powershell
 git clone https://github.com/kyzfreal/ScheduleManagement.git
@@ -59,43 +59,49 @@ Từ thư mục `ScheduleManagement`, chạy lần lượt các lệnh dưới �
 ```powershell
 cd backend
 python -m venv .venv
-$py = ".\.venv\Scripts\python.exe"
-& $py -m pip install -r requirements.txt
-& $py -m pip check
-& $py -m alembic upgrade head
-& $py -m pytest tests/foundation -q
+.\.venv\Scripts\Activate.ps1
 ```
 
-Mình gọi trực tiếp Python trong `.venv` nên không cần chạy `Activate.ps1`. Ở bản khung 4.1, máy mình chạy được **29 passed**. Nếu Alembic chạy xong mà chưa thấy bảng lịch hay người dùng thì vẫn đúng ở bước này. Thanh Hiếu sẽ bổ sung các bảng ở phần 4.2.
+Khi thấy `(.venv)` ở đầu dòng là có thể cài thư viện. Nếu chưa chắc, chạy `python -c "import sys; print(sys.executable)"` và kiểm tra đường dẫn có kết thúc bằng `backend\.venv\Scripts\python.exe` không. Nếu PowerShell báo chặn script, xem [cách chạy dự phòng](#nếu-chạy-chưa-được) trước khi cài.
+
+```powershell
+python -m pip install -r requirements.txt
+python -m pip check
+python -m alembic upgrade head
+python -m pytest tests/foundation -q
+```
+
+Ở bản khung 4.1, máy mình chạy được **29 passed**. Nếu Alembic chạy xong mà chưa thấy bảng lịch hay người dùng thì vẫn đúng ở bước này. Thanh Hiếu sẽ bổ sung các bảng ở phần 4.2.
 
 ### 4. Bật API
 
 Vẫn ở cửa sổ PowerShell vừa chạy test, gõ:
 
 ```powershell
-& $py -m uvicorn app.main:app --reload --no-access-log
+python -m uvicorn app.main:app --reload --no-access-log
 ```
 
 Giữ cửa sổ này mở trong lúc làm bài. Vào [health](http://127.0.0.1:8000/health) để kiểm tra server, [Swagger](http://127.0.0.1:8000/docs) để thử API khi đã ghép, hoặc [openapi.json](http://127.0.0.1:8000/openapi.json) để xem cấu trúc dữ liệu. Nếu chỉ mở `http://127.0.0.1:8000/` thì sẽ thấy 404 vì nhóm chưa tạo trang chủ.
 
 ## Những lần sau
 
-Mở Docker Desktop rồi mở PowerShell ở thư mục có file `compose.yaml`. Không cần tạo lại `.env` hay cài lại Python mỗi lần.
+Mở PowerShell ở thư mục có file `compose.yaml`. Mỗi lần mở terminal mới, chỉ cần kích hoạt lại môi trường đã tạo. Nếu dùng PostgreSQL cài sẵn thì bỏ qua lệnh Docker.
 
 ```powershell
 docker compose up -d --wait db
 cd backend
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --no-access-log
+.\.venv\Scripts\Activate.ps1
+python -m uvicorn app.main:app --reload --no-access-log
 ```
 
 Nếu vừa kéo code mới có thay đổi `requirements.txt` hoặc thư mục `migrations/versions`, chạy hai lệnh sau trong `backend` trước khi bật API:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m alembic upgrade head
+python -m pip install -r requirements.txt
+python -m alembic upgrade head
 ```
 
-Làm xong bấm **Ctrl+C** để tắt API. Nếu dùng Docker, quay lại thư mục gốc bằng `cd ..` rồi chạy `docker compose stop db`. Dữ liệu vẫn còn cho lần sau.
+Làm xong bấm **Ctrl+C** để tắt API, rồi gõ `deactivate` để thoát môi trường ảo. Nếu dùng Docker, quay lại thư mục gốc bằng `cd ..` rồi chạy `docker compose stop db`. Dữ liệu vẫn còn cho lần sau.
 
 ## Mỗi người bắt đầu từ đâu?
 
@@ -122,12 +128,12 @@ Làm xong bấm **Ctrl+C** để tắt API. Nếu dùng Docker, quay lại thư 
 Chạy trong `backend` sau khi đã đăng ký model. Đọc lại file mới trong `migrations/versions` trước khi nâng cấp database. Ai chỉ kéo code về chạy thì dùng `upgrade head` là đủ.
 
 ```powershell
-$py = ".\.venv\Scripts\python.exe"
-& $py -m alembic revision --autogenerate -m "create scheduling tables"
-& $py -m alembic upgrade head
-& $py -m alembic current
-& $py -m alembic heads
-& $py -m alembic check
+.\.venv\Scripts\Activate.ps1
+python -m alembic revision --autogenerate -m "create scheduling tables"
+python -m alembic upgrade head
+python -m alembic current
+python -m alembic heads
+python -m alembic check
 ```
 
 </details>
@@ -146,7 +152,8 @@ Mọi người thay `khanh/lich-nhom` bằng tên nhánh của mình. Chỉ dùn
 
 ```powershell
 cd backend
-.\.venv\Scripts\python.exe -m pytest tests/foundation -q
+.\.venv\Scripts\Activate.ps1
+python -m pytest tests/foundation -q
 cd ..
 git status --short
 git add -p
@@ -161,10 +168,12 @@ git push -u origin HEAD
 
 ## Nếu chạy chưa được
 
+**Nếu PowerShell báo `running scripts is disabled`**, cứ ở trong thư mục `backend` và thay `python` ở đầu mỗi lệnh bằng `.\.venv\Scripts\python.exe`. Ví dụ, để cài thư viện, chạy `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`. Cách này vẫn dùng đúng môi trường của dự án và không cần đổi chính sách chạy script trên máy.
+
 | Lỗi gặp phải | Thử kiểm tra |
 |---|---|
-| Clone báo `Repository not found` | Kiểm tra tài khoản GitHub đang dùng và lời mời vào repo riêng tư. |
-| PowerShell không nhận `$py` | Mở cửa sổ mới thì biến này mất. Vào `backend` rồi chạy lại `$py = ".\.venv\Scripts\python.exe"`. |
+| Tải code được nhưng khi push lại báo lỗi 403 | Kiểm tra xem Git đang dùng đúng tài khoản đã nhận lời mời cộng tác chưa. |
+| Đã cài thư viện nhưng vẫn báo `ModuleNotFoundError` | Kiểm tra terminal hiện tại đã kích hoạt `.venv` chưa. Trong `backend`, chạy `.\.venv\Scripts\Activate.ps1` rồi thử lại. |
 | Docker báo cổng 55432 đã được dùng | Đổi cả `POSTGRES_PORT` và cổng trong `DATABASE_URL` sang cùng một số, rồi chạy lại Compose. |
 | PostgreSQL báo sai mật khẩu | Kiểm tra hai chỗ điền mật khẩu trong `.env`. Nếu đã tạo DB từ trước, đổi file `.env` không tự đổi mật khẩu trong DB. Đừng xóa volume nếu còn cần dữ liệu. |
 | Swagger trắng nhưng health vẫn chạy | Kiểm tra mạng vì Swagger tải giao diện từ CDN. Thử mở `/openapi.json` để kiểm tra riêng API. |
