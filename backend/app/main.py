@@ -1,0 +1,18 @@
+from fastapi import FastAPI
+
+from app.api.v1.router import router
+from app.core.config import settings
+
+
+def create_app() -> FastAPI:
+    application = FastAPI(title="Schedule Management API", version="1.0.0")
+    application.include_router(router, prefix=settings.API_PREFIX)
+
+    @application.get("/health", include_in_schema=False)
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    return application
+
+
+app = create_app()

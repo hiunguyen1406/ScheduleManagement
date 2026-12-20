@@ -1,0 +1,32 @@
+from pathlib import Path
+
+from pydantic import SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=Path(__file__).resolve().parents[3] / ".env",
+        env_file_encoding="utf-8-sig",
+        extra="ignore",
+        hide_input_in_errors=True,
+    )
+    DATABASE_URL: SecretStr
+    API_PREFIX: str = "/api/v1"
+    CORS_ORIGINS: list[str] = ["http://localhost:5173"]
+
+    @field_validator("DATABASE_URL")
+    @classmethod
+    def validate_url(cls, value: SecretStr) -> SecretStr:
+        try:
+            url = make_url(value.get_secret_value())
+        except (ValueError, ArgumentError):
+            raise ValueError("DATABASE_URL không hợp lệ") from None
+        if url.drivername != "postgresql+psycopg" or not url.database or url.password == "CHANGE_ME":
+            raise ValueError("Cần URL postgresql+psycopg và tên database đã cấu hình")
+        return value
+
+
+settings = Settings()
