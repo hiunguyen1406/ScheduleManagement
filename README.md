@@ -39,8 +39,10 @@ $py = (Resolve-Path .\.venv\Scripts\python.exe).Path
 & $py -m alembic upgrade head
 & $py -m alembic check
 & $py -m pytest tests/foundation -q -ra
-& $py -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+& $py -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
 ```
+
+Giữ `--no-access-log` khi chạy để Uvicorn không ghi URL chứa tham số vào log. UTL-06 vẫn ghi loại lỗi hệ thống và phương thức HTTP.
 
 Giai đoạn A chưa có revision nghiệp vụ. Khi đó heads và current để trống, upgrade head chạy được hai lần, check báo không có thay đổi. Nếu đã ghép model, kiểm tra thêm bảng và revision thật. Các bài thử ghi dùng bảng tạm theo tên ngẫu nhiên, tự dọn khi xong, chỉ chạy trên DB riêng có đuôi _acceptance. Bộ test HTTP giả định origin và prefix theo mẫu. Giữ nguyên chúng khi nghiệm thu.
 

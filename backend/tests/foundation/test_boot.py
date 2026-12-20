@@ -22,7 +22,13 @@ def test_env_independent_of_working_directory(monkeypatch):
     assert Settings().DATABASE_URL.get_secret_value() == override
 
 
-@pytest.mark.parametrize("url", [None, "sqlite:///PRIVATE", "postgresql+psycopg://a:PRIVATE@localhost:xyz/db"])
+@pytest.mark.parametrize("url", [
+    None,
+    "sqlite:///PRIVATE",
+    "postgresql+psycopg://a:PRIVATE@localhost:xyz/db",
+    "postgresql+psycopg://a:PRIVATE@localhost:66668/db",
+    "postgresql+psycopg://a:PRIVATE@localhost:0/db",
+])
 def test_reject_unsafe_database_url(monkeypatch, url):
     monkeypatch.delenv("DATABASE_URL", raising=False)
     if url:

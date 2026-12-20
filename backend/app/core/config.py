@@ -24,6 +24,8 @@ class Settings(BaseSettings):
             url = make_url(value.get_secret_value())
         except (ValueError, ArgumentError):
             raise ValueError("DATABASE_URL không hợp lệ") from None
+        if url.port is not None and not 1 <= url.port <= 65535:
+            raise ValueError("Cổng của DATABASE_URL phải từ 1 đến 65535")
         if url.drivername != "postgresql+psycopg" or not url.database or url.password == "CHANGE_ME":
             raise ValueError("Cần URL postgresql+psycopg và tên database đã cấu hình")
         return value
