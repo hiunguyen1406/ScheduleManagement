@@ -1,98 +1,173 @@
-# Schedule Management · Khung Web API 4.1
+# Schedule Management
 
-Backend FastAPI cho bài tập lớn SOA quản lý lịch cá nhân, lịch nhóm và ghi chú. Giai đoạn A cung cấp hạ tầng và mẫu hợp đồng. Các nghiệp vụ thuộc 4.2–4.6 sẽ được ghép sau. Swagger ở đợt này hiển thị tên ứng dụng và danh sách thao tác rỗng. Route thử chỉ được gắn vào app riêng của pytest.
+Repo chung của nhóm mình cho bài tập lớn môn Phát triển phần mềm hướng dịch vụ. Bọn mình làm ứng dụng quản lý lịch cá nhân, lịch nhóm và ghi chú công việc, có đồng bộ với Google Calendar.
 
-## 1. Chạy trên Windows
+Hiện tại mình đã dựng xong khung FastAPI và kết nối PostgreSQL. **Lần đầu chạy, mọi người cứ kiểm tra [trang health](http://127.0.0.1:8000/health) trước.** Nếu thấy `{"status":"ok"}` thì server đã lên. [Swagger](http://127.0.0.1:8000/docs) lúc này vẫn ghi `No operations defined in spec!` vì nhóm chưa ghép các API nghiệp vụ.
 
-Dùng Python 3.12, Git, PowerShell và PostgreSQL. Có thể dùng Docker Compose với một container PostgreSQL 16. Mở PowerShell tại thư mục chứa README này.
+[Chạy lần đầu](#chạy-lần-đầu-trên-windows) · [Mở lại dự án](#những-lần-sau) · [Chia phần việc](#mỗi-người-bắt-đầu-từ-đâu) · [Gửi code](#gửi-code-lên-github) · [Gỡ lỗi](#nếu-chạy-chưa-được)
+
+## Chạy lần đầu trên Windows
+
+Mọi người cần **Git, Python 3.12 và Docker Desktop**. Ai đã có PostgreSQL thì có thể bỏ qua Docker và làm theo phần bên dưới. Các lệnh ở đây dùng PowerShell, mở trong VS Code cũng được.
+
+### 1. Lấy code về máy
+
+Repo để riêng tư nên nhớ nhận lời mời trên GitHub trước. Mở PowerShell ở thư mục muốn lưu bài rồi chạy:
 
 ```powershell
-git status --short
+git clone https://github.com/kyzfreal/ScheduleManagement.git
+cd ScheduleManagement
 python --version
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-git check-ignore .env
+Copy-Item .env.example .env
 ```
 
-Mở `.env`, đặt POSTGRES_PASSWORD riêng rồi thay CHANGE_ME trong DATABASE_URL bằng cùng mật khẩu. Có thể tạo mật khẩu dạng hex để tránh ký tự đặc biệt trong URL. Chỉ lưu thông tin thật trong .env cục bộ. Biến môi trường được hệ điều hành cấp có độ ưu tiên cao hơn file. Cấu hình mẫu dùng DB riêng `schedule_acceptance` tại 127.0.0.1:55432, API_PREFIX=/api/v1 và origin dev http://localhost:5173.
+Nếu máy đã có thư mục dự án thì mở thẳng thư mục đó. Chỉ copy `.env.example` khi chưa có `.env` để tránh ghi đè cấu hình đang dùng.
 
-**Cách A · Docker Compose.** Khởi động Docker Desktop, chạy tại gốc repo. Chờ db báo healthy.
+### 2. Chọn một cách chạy PostgreSQL
+
+**Dùng Docker Desktop** là cách mình đã thử trên Windows. Mở Docker Desktop, chờ Docker chạy xong. Mở file `.env` nằm cạnh README này và sửa đúng hai chỗ:
+
+- Điền mật khẩu tự đặt sau `POSTGRES_PASSWORD=`.
+- Thay chữ `CHANGE_ME` trong `DATABASE_URL` bằng **chính mật khẩu vừa điền**.
+
+Mỗi máy dùng mật khẩu riêng. Dùng một chuỗi dài gồm chữ và số cho dễ điền vào URL. Để nguyên các dòng còn lại, lưu file rồi chạy ở thư mục `ScheduleManagement`:
 
 ```powershell
-docker compose config --quiet
 docker compose up -d --wait db
 docker compose ps db
 ```
 
-**Cách B · PostgreSQL sẵn có.** Tạo database thử riêng với tên có đuôi `_acceptance`. Cấp cho tài khoản phát triển quyền tạo bảng trong DB này. Đặt DATABASE_URL theo dạng `postgresql+psycopg://user:password@127.0.0.1:5432/schedule_acceptance`. Thay các giá trị mẫu và mã hóa ký tự đặc biệt trong URL. Bỏ qua ba lệnh Docker.
+Thấy `healthy` ở cột STATUS là sang bước 3 được rồi. Docker chỉ chạy PostgreSQL. Phần Python mình chạy trực tiếp trên máy để sửa code cho tiện.
 
-**Cài đặt và chạy.** Thực hiện từ gốc repo. Dừng nếu có lệnh lỗi. Dùng thẳng Python trong venv để tránh thay đổi ExecutionPolicy.
+<details>
+<summary>Máy đã có PostgreSQL, mình muốn dùng luôn</summary>
+
+Tạo một database trống tên `schedule_acceptance`, dùng tài khoản có quyền tạo bảng trong database này. Trong `.env`, sửa `DATABASE_URL` cho khớp với tên đăng nhập, mật khẩu và cổng trên máy. Ví dụ nếu PostgreSQL chạy ở cổng 5432:
+
+```dotenv
+DATABASE_URL=postgresql+psycopg://ten_dang_nhap:mat_khau@127.0.0.1:5432/schedule_acceptance
+```
+
+Nếu mật khẩu có ký tự đặc biệt như `@` hay `#`, nhớ mã hóa chúng trong URL. Bộ test có thử ghi và hoàn tác dữ liệu, nên dùng database riêng có đuôi `_acceptance`. Bỏ qua các lệnh `docker compose` trong hướng dẫn này.
+
+</details>
+
+### 3. Cài thư viện và kiểm tra kết nối
+
+Từ thư mục `ScheduleManagement`, chạy lần lượt các lệnh dưới đây. Nếu lệnh nào báo lỗi thì dừng ở đó để xem nguyên nhân, đừng chạy tiếp cả đoạn.
 
 ```powershell
-Set-Location backend
+cd backend
 python -m venv .venv
-$py = (Resolve-Path .\.venv\Scripts\python.exe).Path
+$py = ".\.venv\Scripts\python.exe"
 & $py -m pip install -r requirements.txt
 & $py -m pip check
-& $py -m alembic heads
 & $py -m alembic upgrade head
-& $py -m alembic current
-& $py -m alembic upgrade head
-& $py -m alembic check
-& $py -m pytest tests/foundation -q -ra
-& $py -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
+& $py -m pytest tests/foundation -q
 ```
 
-Giữ `--no-access-log` khi chạy để Uvicorn không ghi URL chứa tham số vào log. UTL-06 vẫn ghi loại lỗi hệ thống và phương thức HTTP.
+Mình gọi trực tiếp Python trong `.venv` nên không cần chạy `Activate.ps1`. Ở bản khung 4.1, máy mình chạy được **29 passed**. Nếu Alembic chạy xong mà chưa thấy bảng lịch hay người dùng thì vẫn đúng ở bước này. Thanh Hiếu sẽ bổ sung các bảng ở phần 4.2.
 
-Giai đoạn A chưa có revision nghiệp vụ. Khi đó heads và current để trống, upgrade head chạy được hai lần, check báo không có thay đổi. Nếu đã ghép model, kiểm tra thêm bảng và revision thật. Các bài thử ghi dùng bảng tạm theo tên ngẫu nhiên, tự dọn khi xong, chỉ chạy trên DB riêng có đuôi _acceptance. Bộ test HTTP giả định origin và prefix theo mẫu. Giữ nguyên chúng khi nghiệm thu.
+### 4. Bật API
 
-Mở [Swagger UI](http://127.0.0.1:8000/docs) trên trình duyệt. Swagger cần truy cập CDN của giao diện. Trong PowerShell thứ hai, kiểm tra thêm các URL sau.
+Vẫn ở cửa sổ PowerShell vừa chạy test, gõ:
 
 ```powershell
-Invoke-RestMethod http://127.0.0.1:8000/health
-Invoke-RestMethod http://127.0.0.1:8000/openapi.json
-curl.exe -i http://127.0.0.1:8000/api/v1/_test/groups/10
+& $py -m uvicorn app.main:app --reload --no-access-log
 ```
 
-Mong đợi health trả 200 và `{"status":"ok"}`, OpenAPI 3.1.x không liệt kê health. URL _test trên server thật trả 404 NOT_FOUND. Health chỉ xác nhận tiến trình. Chạy test_database.py để xác nhận SQL. Dừng server bằng Ctrl+C. Tại gốc repo, `docker compose stop db` dừng DB riêng và giữ dữ liệu.
+Giữ cửa sổ này mở trong lúc làm bài. Vào [health](http://127.0.0.1:8000/health) để kiểm tra server, [Swagger](http://127.0.0.1:8000/docs) để thử API khi đã ghép, hoặc [openapi.json](http://127.0.0.1:8000/openapi.json) để xem cấu trúc dữ liệu. Nếu chỉ mở `http://127.0.0.1:8000/` thì sẽ thấy 404 vì nhóm chưa tạo trang chủ.
 
-## 2. Bản đồ tích hợp
+## Những lần sau
 
-Đường dẫn dưới đây tính từ backend. Dùng một ứng dụng với router HTTP, ba tầng dịch vụ và một PostgreSQL. Giao diện công khai mô tả bằng OpenAPI 3.1 và JSON Schema.
-
-| Phụ trách | Điểm ghép | Cách dùng |
-|---|---|---|
-| Khánh 4.1 | app/main.py, app/core/config.py, app/api/v1/router.py | create_app() và settings. Đăng ký router bằng router.include_router(...), prefix /api/v1 chỉ được thêm ở main.py. |
-| Khánh 4.1 | app/services/utility/errors.py, app/schemas/error.py | UTL-06 xử lý AppError và lỗi framework. Ví dụ raise AppError(403). Dùng responses=error_responses(401, 403, 404, 422) để xuất đúng ErrorResponse. |
-| Thanh Hiếu 4.2 | app/core/database.py, app/models, app/schemas, migrations | Dùng chung Base, engine và get_db. Import model vào app/models/__init__.py trước khi sinh revision. Quản lý DTO nghiệp vụ ở schemas, dùng lại ErrorResponse. |
-| Duy 4.3–4.4 | app/core/dependencies.py, app/api/v1 | get_current_user trả CurrentUser(user_id) sau xác minh JWT. Hiện tại luôn từ chối với 401. Chỉ thay dependency trong test. Duy và Khánh dùng chung router events, notes cho các nhánh cá nhân và nhóm. |
-| Khánh 4.5 | app/services/task, app/services/entity | GET nhóm dùng TSK-07 điều phối ENT-02 đọc Groups, ENT-03 đọc GroupMembers. Từng Entity đọc ghi đúng bảng của mình, không gọi chéo. |
-| Bá Hiếu 4.6 | app/services/utility | Đặt adapter Google ở UTL-03, thực hiện yêu cầu mạng sau khi kết thúc giao dịch SQL. |
-| Huế 4.7 | /docs, /openapi.json, CORS_ORIGINS | Đối chiếu giao diện và tài liệu sinh ra. Người viết mỗi router khai báo schema, mã trả về, operation_id, tags và metadata truy vết. |
-
-**Khi ghép model.** Thanh Hiếu chạy từ backend với venv ở trên. Chỉ tạo revision khi có thay đổi thực và kiểm tra file sinh ra trước khi nâng cấp DB thử.
+Mở Docker Desktop rồi mở PowerShell ở thư mục có file `compose.yaml`. Không cần tạo lại `.env` hay cài lại Python mỗi lần.
 
 ```powershell
+docker compose up -d --wait db
+cd backend
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --no-access-log
+```
+
+Nếu vừa kéo code mới có thay đổi `requirements.txt` hoặc thư mục `migrations/versions`, chạy hai lệnh sau trong `backend` trước khi bật API:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m alembic upgrade head
+```
+
+Làm xong bấm **Ctrl+C** để tắt API. Nếu dùng Docker, quay lại thư mục gốc bằng `cd ..` rồi chạy `docker compose stop db`. Dữ liệu vẫn còn cho lần sau.
+
+## Mỗi người bắt đầu từ đâu?
+
+| Phần | Chỗ cần xem trước |
+|---|---|
+| Khánh · 4.1 và 4.5 | [Router chung](backend/app/api/v1/router.py) và [các tầng dịch vụ](backend/app/services). Mình phụ trách khung, nhóm, lịch nhóm và phân quyền. |
+| Thanh Hiếu · 4.2 | Dùng lại `Base` trong [database.py](backend/app/core/database.py). Viết model ở [models](backend/app/models), DTO ở [schemas](backend/app/schemas). Nhớ import model trong [models/__init__.py](backend/app/models/__init__.py) để Alembic nhận ra bảng mới. |
+| Duy · 4.3 và 4.4 | Ghép JWT vào [get_current_user](backend/app/core/dependencies.py). Hiện hàm này trả 401 cho đến khi có xác thực thật. Phần sự kiện và ghi chú cá nhân dùng chung đường dẫn với lịch nhóm, hai đứa mình thống nhất trước khi thêm router nhé. |
+| Bá Hiếu · 4.6 | Đặt phần kết nối Google Calendar ở [utility](backend/app/services/utility). Để ý quy ước ngày kết thúc và lúc gửi lịch giới hạn ở dưới. |
+| Huế · 4.7 | Mở [Swagger](http://127.0.0.1:8000/docs) để xem API đã ghép. Frontend đang được phép gọi từ `http://localhost:5173`. Nếu dùng cổng khác, thêm địa chỉ vào `CORS_ORIGINS` trong `.env` rồi khởi động lại API. |
+
+### Vài chỗ cần thống nhất để ghép code
+
+- **Thêm API** — [main.py](backend/app/main.py) đã gắn `/api/v1`. Ví dụ muốn có `/api/v1/groups` thì chỉ khai báo `/groups` rồi đăng ký router ở [api/v1/router.py](backend/app/api/v1/router.py). Xem [ví dụ khai báo Swagger](backend/tests/foundation/test_http.py) cho Bearer, `x-task-service`, `x-use-case`, `x-erd-column` và lỗi 422. Router `_test` chỉ dùng khi chạy test.
+- **Trả lỗi** — Dùng `raise AppError(403)` và `responses=error_responses(401, 403, 404, 422)` như trong [errors.py](backend/app/services/utility/errors.py). Như vậy frontend luôn nhận hai trường `code` và `message`.
+- **Đọc và ghi dữ liệu** — Router viết bằng `def`, lấy Session qua `Depends(get_db)`. Mỗi Entity làm việc với một bảng và chỉ `flush()` khi cần. Task điều phối, `commit()` hoặc `rollback()`. Gọi Google sau khi kết thúc giao dịch SQL. Xem [ví dụ rollback](backend/tests/foundation/test_database.py).
+- **Đặt tên** — Tên bảng và cột giữ đúng ERD, còn Python và JSON theo mục 2.3.2. Ví dụ `"Groups"."MaTruongNhom"` tương ứng `leader_id`.
+- **Lịch cả ngày** — App tính cả ngày cuối. Nếu chỉ họp ngày 21/12 thì app lưu 21/12 đến 21/12. Khi gửi sang Google, adapter đổi ngày kết thúc thành 22/12. Khi đọc về thì trừ lại một ngày.
+- **Lịch chỉ định** — POST tạo sự kiện `selected` trước, PUT danh sách người xem sau. Chỉ gửi Google khi bước hai thành công. Khi tắt lịch chung, thành viên được chỉ định vẫn xem được sự kiện đó.
+
+<details>
+<summary>Lệnh tạo migration cho người đang sửa model</summary>
+
+Chạy trong `backend` sau khi đã đăng ký model. Đọc lại file mới trong `migrations/versions` trước khi nâng cấp database. Ai chỉ kéo code về chạy thì dùng `upgrade head` là đủ.
+
+```powershell
+$py = ".\.venv\Scripts\python.exe"
 & $py -m alembic revision --autogenerate -m "create scheduling tables"
 & $py -m alembic upgrade head
+& $py -m alembic current
+& $py -m alembic heads
 & $py -m alembic check
 ```
 
-**Quy ước cho các module**
+</details>
 
-- Router dùng def. SQLAlchemy đồng bộ với psycopg[binary]. Dùng Depends(get_db) cho cùng Session trong request. Entity chỉ flush khi cần. Task commit hoặc rollback, dependency đóng Session. Xem tests/foundation/test_database.py.
-- DB giữ tên đúng ERD, ví dụ "Groups"."MaTruongNhom" ánh xạ leader_id. Python và JSON dùng snake_case tiếng Anh. Không để Entity phụ thuộc router.
-- Xem mẫu thao tác ở tests/foundation/test_http.py cho Bearer, x-task-service, x-use-case và x-erd-column. Giữ schema lỗi 422. Mọi lỗi hợp đồng trả code và message. Không import router thử từ app.
-- Sự kiện cả ngày tính cả ngày cuối. Adapter cộng một ngày khi gửi Google, trừ một ngày khi nhận. Sự kiện có giờ giữ end_time > start_time.
-- POST tạo selected giữ nội bộ rồi PUT viewers mới được đồng bộ. Tắt lịch chung vẫn cho người được chỉ định còn trong nhóm xem selected.
+## Gửi code lên GitHub
 
-## 3. Xử lý lỗi thường gặp
+Mỗi người làm trên một nhánh riêng để lúc ghép dễ xem phần nào thay đổi. Ví dụ khi bắt đầu phần nhóm, mình chạy từ thư mục gốc lúc đã lưu hết việc đang làm:
 
-| Triệu chứng | Kiểm tra |
+```powershell
+git switch main
+git pull --ff-only
+git switch -c khanh/lich-nhom
+```
+
+Mọi người thay `khanh/lich-nhom` bằng tên nhánh của mình. Chỉ dùng `-c` khi tạo nhánh lần đầu. Trước khi đẩy code, chạy lại test trong `backend` và kiểm tra những file sắp gửi.
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m pytest tests/foundation -q
+cd ..
+git status --short
+git add -p
+git diff --cached
+git commit -m "Thêm phần xem lịch nhóm"
+git push -u origin HEAD
+```
+
+`git add -p` cho phép chọn từng đoạn đã sửa. Với file mới, dùng thêm `git add đường-dẫn-file`. Đổi lời nhắn commit cho đúng phần vừa làm, rồi lên GitHub mở **Pull request** vào `main`. Nhớ ghi ngắn gọn đã sửa gì và cách chạy thử để người xem đỡ phải đoán.
+
+**Đừng đẩy `.env`, mật khẩu, token hay file khóa Google lên GitHub.** Nếu cần thêm biến cấu hình, ghi tên biến và giá trị mẫu vào `.env.example`.
+
+## Nếu chạy chưa được
+
+| Lỗi gặp phải | Thử kiểm tra |
 |---|---|
-| Thiếu DATABASE_URL hoặc driver sai | File .env nằm cạnh README, dùng postgresql+psycopg. Kiểm tra biến môi trường cũ. |
-| DB chưa sẵn sàng hoặc trùng cổng | Kiểm tra docker compose ps db. Đổi đồng thời POSTGRES_PORT và cổng của DATABASE_URL rồi chạy lại Compose. |
-| Đổi mật khẩu nhưng đăng nhập thất bại | Volume đã khởi tạo giữ thông tin ban đầu. Khớp lại cấu hình với tài khoản đã có, không xóa volume chứa dữ liệu. |
-| CORS bị chặn | So sánh đúng giao thức, tên máy và cổng. CORS_ORIGINS cần là mảng JSON. Khởi động lại app sau khi sửa .env. |
-| Alembic bỏ sót bảng | Kiểm tra import ở app/models/__init__.py, đúng Base và đúng DB thử. |
-| Test HTTP có cảnh báo về HTTPX | Bản Starlette đã ghim còn hỗ trợ TestClient với HTTPX và báo deprecation. Giữ bộ phiên bản đồng nhất khi chạy nghiệm thu. |
+| Clone báo `Repository not found` | Kiểm tra tài khoản GitHub đang dùng và lời mời vào repo riêng tư. |
+| PowerShell không nhận `$py` | Mở cửa sổ mới thì biến này mất. Vào `backend` rồi chạy lại `$py = ".\.venv\Scripts\python.exe"`. |
+| Docker báo cổng 55432 đã được dùng | Đổi cả `POSTGRES_PORT` và cổng trong `DATABASE_URL` sang cùng một số, rồi chạy lại Compose. |
+| PostgreSQL báo sai mật khẩu | Kiểm tra hai chỗ điền mật khẩu trong `.env`. Nếu đã tạo DB từ trước, đổi file `.env` không tự đổi mật khẩu trong DB. Đừng xóa volume nếu còn cần dữ liệu. |
+| Swagger trắng nhưng health vẫn chạy | Kiểm tra mạng vì Swagger tải giao diện từ CDN. Thử mở `/openapi.json` để kiểm tra riêng API. |
+| Test báo cảnh báo HTTPX | Với phiên bản hiện tại, Starlette có một cảnh báo về TestClient. Xem dòng tổng kết cuối để phân biệt cảnh báo với test bị lỗi. |
+
+Nếu vẫn vướng, gửi lên nhóm **lệnh vừa chạy, thư mục đang đứng và vài dòng lỗi cuối**. Nhớ che mật khẩu hoặc token trước khi chụp màn hình.
